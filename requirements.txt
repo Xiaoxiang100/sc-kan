@@ -1,0 +1,8 @@
+torch
+torchvision
+einops
+numpy<2
+Pillow
+PyYAML
+tqdm
+

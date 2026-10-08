@@ -1,0 +1,20 @@
+name: WV3_JointKAN16_8_AdamW_LR5e4_NoAug_NoShuffle_300e_GPU4_Rerun1
+algorithm: panmamba_cnn_gdfn8_kancab1_cond_unet_lite5_kan_joint16_8
+nEpochs: 300
+gpu_mode: true
+save_best: true
+gpus: [0]
+threads: 2
+deterministic: true
+train_shuffle: false
+log_dir: /data/zhouman.tu/code/pankan/outputs/WV3_JointKAN16_8_AdamW_LR5e4_NoAug_NoShuffle_300e_GPU4_Rerun1/log
+seed: 42
+checkpoint: /data/zhouman.tu/code/pankan/outputs/WV3_JointKAN16_8_AdamW_LR5e4_NoAug_NoShuffle_300e_GPU4_Rerun1/checkpoints
+data_dir_train: /data/zhouman.tu/data/Pan-sharpening/yaogan/WV3_data/train128
+data_dir_eval: /data/zhouman.tu/data/Pan-sharpening/yaogan/WV3_data/test128
+source_ms: ms
+source_pan: pan
+pretrain: {pretrained: false, pre_sr: null, pre_folder: null}
+test: {algorithm: panmamba_cnn_gdfn8_kancab1_cond_unet_lite5_kan_joint16_8, type: test, data_dir: /data/zhouman.tu/data/Pan-sharpening/yaogan/WV3_data/test128, source_ms: ms, source_pan: pan, model: null, save_dir: /data/zhouman.tu/code/pankan/outputs/WV3_JointKAN16_8_AdamW_LR5e4_NoAug_NoShuffle_300e_GPU4_Rerun1/results}
+data: {upsacle: 4, batch_size: 4, patch_size: 32, data_augmentation: false, n_colors: 4, rgb_range: 255, normalize: false}
+schedule: {lr: 5.0e-4, decay: 300, gamma: 0.1, optimizer: ADAMW, scheduler: COSINE, min_lr: 1.0e-7, momentum: 0.9, beta1: 0.9, beta2: 0.999, epsilon: 1.0e-8, alpha: 0.9, weight_dency: 1.0e-6, gclip: 1, loss: L1, use_YCbCr: false, kan_reg_activation: 0.0, kan_reg_entropy: 0.0, kan_reg_reference_layers: 0}
