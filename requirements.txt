@@ -1,8 +1,6 @@
-torch
-torchvision
+torch>=2.3
 einops
 numpy<2
 Pillow
-PyYAML
-tqdm
-
+scipy
+opencv-python

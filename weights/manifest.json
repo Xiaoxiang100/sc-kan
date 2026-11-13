@@ -1,0 +1,38 @@
+[
+  {
+    "dataset": "wv2",
+    "checkpoint": "weights/wv2.pth",
+    "epoch": 295,
+    "psnr": 42.5709141,
+    "images": 80,
+    "selection": "automatic upstream bestPSNR",
+    "source_sha256": "04bf2b7dff038c795fb199a1ad06fd8623ebf54493eb3a2edee39807999674d5",
+    "release_sha256": "336f469b4c8a78038ab14402223992913a69f7d23320150353f2fd83ec0e2aae",
+    "tensors": 631,
+    "optimizer_included": false
+  },
+  {
+    "dataset": "wv3",
+    "checkpoint": "weights/wv3.pth",
+    "epoch": 395,
+    "psnr": 31.415014793306813,
+    "images": 200,
+    "selection": "automatic upstream bestPSNR",
+    "source_sha256": "8278bbd2de6e46133136c12bda7daa372cfa376c0b8120264404bd0db71e8fd7",
+    "release_sha256": "9a8af277434c80c33d5509c8535a2923cf9e771acf1c8889bbc4b28cee35ad68",
+    "tensors": 631,
+    "optimizer_included": false
+  },
+  {
+    "dataset": "gf2",
+    "checkpoint": "weights/gf2.pth",
+    "epoch": 6,
+    "psnr": 48.02390810031934,
+    "images": 200,
+    "selection": "post-hoc NewPan sweep, stage2 epoch6; source stage1 epoch285",
+    "source_sha256": "6c4bc15dcd7a3480a7045e3f035e78e3cc9de3aa94e3f6702827534349089196",
+    "release_sha256": "a5d550efdf43abef769fa38081fd968d67edc95d0f6b93d75010bafa62d4898d",
+    "tensors": 631,
+    "optimizer_included": false
+  }
+]

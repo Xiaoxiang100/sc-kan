@@ -1,0 +1,30 @@
+{
+  "models": [
+    {
+      "dataset": "wv2",
+      "strict_load": true,
+      "tensor_keys": 631,
+      "max_abs_difference": 0.0,
+      "bitwise_equal": true
+    },
+    {
+      "dataset": "wv3",
+      "strict_load": true,
+      "tensor_keys": 631,
+      "max_abs_difference": 0.0,
+      "bitwise_equal": true
+    },
+    {
+      "dataset": "gf2",
+      "strict_load": true,
+      "tensor_keys": 631,
+      "max_abs_difference": 0.0,
+      "bitwise_equal": true
+    }
+  ],
+  "parameters": 1474942,
+  "evaluation_metrics_identical": true,
+  "full_newpan_rerun": false,
+  "standalone_inference_cli_passed": true,
+  "evaluation_cli_passed_on_synthetic_sample": true
+}

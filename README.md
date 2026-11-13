@@ -1,51 +1,86 @@
-# SC-KAN: Selective KAN Conditioning for Pan-Sharpening
+# PanKAN / SC-KAN
 
-This repository contains the selected four-band reduced-resolution pan-sharpening model, its training and evaluation wrappers, and the `bestPSNR.pth` checkpoints used for the reported WV2, WV3, and GF2 results.
+Core PyTorch model, best checkpoints, inference and the actual reference evaluation code.
+No baseline networks, private baseline files, ablation variants or experiment archives
+are included. PanKAN is implemented independently in `pankan/network.py`; reusable
+operators actually used by this model are in `pankan/blocks.py`.
 
 ## Architecture
+PAN and MS are separately encoded using shallow HIN blocks, eight GDFN blocks and one
+terminal KAN-CAB per branch. A five-scale conditional U-shaped path injects information
+from concatenated raw PAN and upsampled MS into the MS feature. KAN modulation (encoder)
+and KAN compatibility (decoder) operate at 16x16 and 8x8; other scales use conventional
+condition operators. Deepest self-attention and ordinary residual processing are retained.
+Five ConvFuse stages combine the updated MS and PAN features before residual prediction.
+HIN, residual and convolution operators remain because they are components of PanKAN
+itself; alternative baseline models have been removed. Attribution is preserved separately.
 
-Two modality-specific branches process upsampled multispectral (MS) and panchromatic (PAN) inputs. Each branch has a shallow HIN encoder, eight GDFN blocks, and one terminal KAN channel attention block (KAN-CAB). The MS feature is conditioned by a five-scale U-shaped module (128, 64, 32, 16, and 8 pixels). At the 16×16 and 8×8 stages, KAN-based feature modulation is used in the encoder and local condition aggregation is used in the decoder. Other stages retain the baseline conditional operators. Five ConvFuse blocks combine the conditioned MS feature with the PAN feature. A refinement head predicts a residual added to the upsampled MS input.
+## Historical NewPan results
+| Dataset | Checkpoint | PSNR | SSIM | SAM (rad) | ERGAS | Images |
+|---|---|---:|---:|---:|---:|---:|
+| WV2 | weights/wv2.pth | 42.570914 | 0.974667 | 0.020375 | 0.862318 | 80 |
+| WV3 | weights/wv3.pth | 31.415015 | 0.933213 | 0.067564 | 2.806017 | 200 |
+| GF2 | weights/gf2.pth | 48.023908 | 0.990190 | 0.009643 | 0.503914 | 200 |
 
-The exact entry point is `model.panmamba_cnn_gdfn8_kancab1_cond_unet_lite5_kan_joint16_8.Net`. The model call is `prediction = net(ms, bms, pan)`, where `ms` is `[B,4,32,32]`, `pan` is `[B,1,128,128]`, and `bms` is accepted for compatibility with the Pan-Mamba runner. The model upsamples `ms` internally using the default `torch.nn.functional.interpolate` mode, then predicts `[B,4,128,128]`.
+WV2: 300e AdamW 2e-4 with augmentation, best epoch295. WV3: 500e AdamW 5e-4 without
+augmentation, best epoch395. GF2: L1/AdamW 5e-4 augmented 300e parent best epoch285,
+then low-LR L1 continuation (cosine period300; initial LR3.1772992682453384e-6);
+continuation epoch6 was selected by a post-hoc NewPan sweep of epochs1-15.
+This GF2 checkpoint is not the upstream automatic bestPSNR selection.
+Historically test128 also served as training-time validation, not an independent test split.
+These are historical full-image NewPan metrics, not newly rerun benchmark results.
+See weights/manifest.json for hashes and provenance. Optimizer buffers are not distributed.
 
-## Checkpoints and results
-
-All metrics below are **NewPan evaluations** of the saved `bestPSNR.pth`, not training-progress PSNR values. SAM is in radians. The historical `test128` split also served as training-time validation, so these are protocol-matched experimental results rather than an independent held-out test.
-
-| Dataset | Checkpoint | Images | Best epoch | PSNR ↑ | SSIM ↑ | SAM ↓ | ERGAS ↓ | Training setting |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| WV2 | `weights/wv2_bestPSNR.pth` | 80 | 295 | 42.570914 | 0.974667 | 0.020375 | 0.862318 | 300 epochs, AdamW 2e-4, augmentation, seed 42 |
-| WV3 | `weights/wv3_bestPSNR.pth` | 200 | 275 | 31.388231 | 0.932842 | 0.067876 | 2.816197 | 300 epochs, AdamW 5e-4, no augmentation, no shuffle, seed 42 |
-| GF2 | `weights/gf2_bestPSNR.pth` | 200 | 285 | 47.916695 | 0.990192 | 0.009899 | 0.521572 | 300 epochs, AdamW 5e-4, augmentation, seed 42 |
-
-Each run used batch size 4, cosine decay, gradient clipping at 1, an L1 reconstruction objective, and zero KAN-specific regularization. See `configs/` for the original experiment configurations. The paths in those files point to the original training server and must be changed for a new environment.
-
-## Model loading
-
+## Install and load
+Python3.10+; install an appropriate PyTorch build for your CPU/CUDA, then:
+```
+pip install -r requirements.txt
+```
 ```python
 import torch
-from model import Net
-
-checkpoint = torch.load("weights/wv2_bestPSNR.pth", map_location="cpu", weights_only=False)
-network = Net().eval()
-state = checkpoint["net"]
-if state and all(name.startswith("module.") for name in state):
-    state = {name.removeprefix("module."): tensor for name, tensor in state.items()}
-network.load_state_dict(state, strict=True)
+from pankan import PanKAN
+net = PanKAN().eval()
+checkpoint = torch.load('weights/gf2.pth', map_location='cpu', weights_only=True)
+net.load_state_dict(checkpoint['net'], strict=True)
+# output = net(ms, bms, pan)
+# ms [B,4,32,32], pan [B,1,128,128], normalized to [0,1]
+# bms is accepted for historical interface compatibility and is not used.
 ```
 
-Checkpoint files contain the training runner's dictionary, including model weights under `net`. Use `weights_only=False` only for these trusted project checkpoints.
-
-## Reproducing training and evaluation
-
-Training used the [Pan-Mamba](https://github.com/alexhe101/Pan-Mamba) data loader and solver through `scripts/train.py`. Place the files in `model/` into `Pan-Mamba/pan-sharpening/model/`, then update the selected YAML's data and output paths. An example command is:
-
-```bash
-python scripts/train.py --repo /path/to/Pan-Mamba --config configs/wv2.yml
+## Inference
 ```
+python infer.py --checkpoint weights/gf2.pth --input sample.npz --output-dir outputs/example --device cpu
+```
+NPZ keys: ms float32[4,32,32], pan float32[1,128,128], in [0,1], original four-band order.
+Outputs: floating-point prediction.npy[4,128,128] and prediction.tif.
+The TIFF stores four bands using the historical CMYK container convention; it is not
+a true CMYK color image. Do not convert it to RGB for evaluation.
+Benchmark LRMS must be prepared with the original PIL degradation; this command does
+not replace benchmark data preparation and cannot establish reported scores on arbitrary patches.
 
-The runner applies the original PIL degradation, corrects the optional geometric augmentation to transform all inputs consistently, and adds an AdamW option. `scripts/export_tiffs.py` uses the Pan-Mamba test loader to generate eight-bit TIFF predictions from a checkpoint. The final metrics were computed with the project's NewPan evaluation script on all images in each `test128` split. Dataset imagery and the evaluator are not included.
+## Evaluation (included)
+**The reported reference metrics use `evaluation/metrics.py`, called by
+`evaluation/evaluate.py`. This is the historical NewPan Python reference evaluator.**
+```
+python evaluation/evaluate.py --gt-dir /path/to/test128/ms --prediction-dir /path/to/predictions --output outputs/metrics.json
+```
+Use all80 WV2 or all200 WV3/GF2 test images. Prediction TIFF filenames must match GT,
+with identical shape and spectral-band order. Use 8-bit four-band TIFFs, exported by
+clamping to [0,1], multiplying by255, then truncating to uint8 (no rounding, RGB conversion
+or TTA). The script reports the mean of per-image PSNR, SSIM, SAM(radians), ERGAS, SCC
+and Q. Training-log PSNR is a different evaluation route and is not interchangeable.
+GT directory must contain only valid test images. Raw datasets are not included.
+The evaluator's upstream GNU-3.0 notice and license are retained under evaluation/.
 
-## Attribution
+## Refactoring verification
+The independent network strictly loads every tensor of all three checkpoints (631 keys).
+`verification.json` records exact output comparisons against the historical implementation
+using multiple deterministic inputs. Synthetic checks establish code equivalence, not
+a fresh benchmark reproduction. Historical tensor names are retained for compatibility.
+This focused distribution contains inference/evaluation rather than a separate baseline
+trainer. Full private training logs and old checkpoints remain outside this repository.
 
-KAN-CAB follows the channel attention design in [HSR-KAN](https://arxiv.org/abs/2409.06705); it is an adopted component, not a newly proposed module. The conditional U-shaped backbone originated from the project group's wavelet-injection baseline and is adapted here to use raw PAN and upsampled MS as conditions. The implementation also reuses Pan-Mamba-style HIN blocks and refinement components, Restormer's GDFN design, and Efficient-KAN-style KAN layers. Cite the original works when reusing these components.
+## License and attribution
+See THIRD_PARTY_NOTICES.md. An overall license for the model and weights still requires
+author approval and upstream review; this candidate does not assign a blanket license.
+GPLv3 reference metric code is separately marked in evaluation/LICENSE.
